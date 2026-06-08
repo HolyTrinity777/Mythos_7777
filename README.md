@@ -1,6 +1,4 @@
 
-
-```md
 # Mythos-Zero
 
 Mythos-Zero is a **target-driven structural simulation API** for modeling resonance, fatigue, damage accumulation, calibration, and validation over named asset targets such as `pipeline_A`, `bridge_B`, and `machine_C`.
