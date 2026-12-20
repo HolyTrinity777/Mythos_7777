@@ -67,8 +67,9 @@ against references, sensitivity and reliability estimation. It answers
 how trustworthy the model is and what matters, not what a named asset
 does.
 
-Evidence: both engines are live measured and runnable; verification is
-by running the code and its tests. Vision, not built yet: a bridge
+Evidence: both engines were live measured previously; the live
+deployment is currently suspended / not redeployed. Verification now
+is runnable MIT open-source code, its tests and CI. Vision, not built yet: a bridge
 that calibrates/validates Aeon against the Paris engine is a future
 Phase B/C design question. It does not exist in the current code, and
 no current output should be read as cross-engine validation.
