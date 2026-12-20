@@ -3,11 +3,34 @@ import hmac
 import os
 from endpoints import ENDPOINTS, ACCESS_KEY, evaluate_simulation
 from aeon_engine import AeonEngine, AeonConfig, AeonState
+from security import authenticate, check as _security_check
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from typing import Annotated, List, Optional
 
 app = Flask(__name__)
 app.register_blueprint(ENDPOINTS)
+
+
+@app.before_request
+def _security():
+    result = _security_check(request.path, request.headers.get('X-Sovereign-Key'),
+                             request.remote_addr or 'unknown', ACCESS_KEY)
+    if result:
+        status, message, retry = result
+        resp = jsonify({'status': 'error', 'message': message}), status
+        if retry:
+            resp = (jsonify({'status': 'error', 'message': message}), status,
+                    {'Retry-After': str(retry)})
+        return resp
+
+
+@app.route('/version', methods=['GET'])
+@app.route('/v1/version', methods=['GET'])
+@app.route('/v1/health', methods=['GET'])
+def version():
+    return jsonify({'service': 'Mythos-Zero', 'version': '4.1.0', 'api': 'v1',
+                    'deprecation': 'unversioned routes preserved; /v1 is canonical; '
+                    'breaking changes only in a new major API version with 90-day notice'})
 
 class Observation(BaseModel):
     timestamp: Optional[str] = None
@@ -61,9 +84,11 @@ class SensitivityRequest(BaseModel):
 
 def _auth():
     key = request.headers.get('X-Sovereign-Key')
-    if not ACCESS_KEY or not key:
+    if not key:
         return False
-    return hmac.compare_digest(key, ACCESS_KEY)
+    if ACCESS_KEY and hmac.compare_digest(key, ACCESS_KEY):
+        return True
+    return authenticate(key) in ('simulate', 'admin')
 
 
 def _bad_validation(err):

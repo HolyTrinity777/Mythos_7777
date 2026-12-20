@@ -24,3 +24,18 @@
   Horizons beyond simulated range labelled extrapolated.
 - Aeon dimension unchanged; engines complementary, not interchangeable;
   bridge mismatch expected, surrogate claim rejected.
+
+## Unreleased — Phase C3 production
+- Dockerfile + compose: non-root, healthcheck, pinned deps,
+  .dockerignore, env config only, no secrets in image/repo.
+- Auth scopes read/simulate/admin, keys hashed at rest
+  (MYTHOS_API_KEYS sha256:scope), legacy ACCESS_KEY = admin,
+  prod fail-closed, rotation/revoke documented in security.py.
+- Rate limiting per-key + per-IP, simulate stricter, 429 +
+  Retry-After, env-configurable.
+- /v1 routes preserved alongside unversioned, /version endpoint,
+  deprecation policy: breaking changes only in new major version
+  with 90-day notice. No breaking API change.
+- Render blueprint render.yaml, health /health, env names only.
+  Originally live, currently suspended wording unchanged until
+  actual redeploy verified.
