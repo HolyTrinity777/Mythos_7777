@@ -17,6 +17,8 @@ class TargetSpec:
     temperature_c: Optional[float] = None
     humidity_pct: Optional[float] = None
     notes: Optional[str] = None
+    sn_category: Optional[int] = None
+    sn_basis: Optional[str] = None
 
     def to_state(self) -> Dict[str, Any]:
         return {
@@ -58,6 +60,8 @@ TARGET_LIBRARY: Dict[str, TargetSpec] = {
         temperature_c=32.0,
         humidity_pct=58.0,
         notes='Reference pipeline asset for calibration and simulation.',
+        sn_category=71,
+        sn_basis='EN 1993-1-9 welded steel girth weld, detail category 71',
     ),
     'bridge_B': TargetSpec(
         target_id='bridge_B',
@@ -74,6 +78,8 @@ TARGET_LIBRARY: Dict[str, TargetSpec] = {
         temperature_c=29.0,
         humidity_pct=64.0,
         notes='Lower baseline load, slower damage growth.',
+        sn_category=71,
+        sn_basis='rebar governs fatigue: EN 1993-1-9 detail category 71 applied to rebar, labelled rebar; concrete crack growth separate (Paris concrete constants)',
     ),
     'machine_C': TargetSpec(
         target_id='machine_C',
@@ -90,6 +96,8 @@ TARGET_LIBRARY: Dict[str, TargetSpec] = {
         temperature_c=41.0,
         humidity_pct=44.0,
         notes='Higher cycle count, moderate load variability.',
+        sn_category=125,
+        sn_basis='EN 1993-1-9 smooth machined unwelded alloy steel rotor, detail category 125',
     ),
 }
 
@@ -101,8 +109,11 @@ TARGET_LIBRARY: Dict[str, TargetSpec] = {
 # Y=1.12 is the standard free-surface edge-crack geometry factor
 # (geometry, not material; Anderson, Fracture Mechanics).
 # S-N slope sn_m=3 per EN 1993-1-9 (Eurocode 3-1-9) welded-detail curves.
-# sn_C is retained from the original code pending an owner-chosen
-# Eurocode detail category; it is not yet source-derived.
+# sn_C per target = 2e6 * sn_category**3 (EN 1993-1-9: category is the
+# stress range in MPa at 2e6 cycles, slope m=3). Categories owner-chosen
+# 2026-12-21: pipeline_A welded girth weld 71; bridge_B rebar 71
+# (rebar governs, concrete crack separate); machine_C smooth machined
+# unwelded rotor 125. MATERIAL_PARAMS sn_C below is legacy fallback only.
 MATERIAL_PARAMS = {
     'steel': {'C': 6.9e-12, 'm': 3.0, 'Y': 1.12, 'sn_C': 5e10, 'sn_m': 3.0},
     'alloy_steel': {'C': 1.4e-11, 'm': 2.25, 'Y': 1.12, 'sn_C': 5e10, 'sn_m': 3.0},
