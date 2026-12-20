@@ -277,3 +277,18 @@ MIT.
 
 YOIHENBA SOUGAIJAM
 date 15 may 2026
+
+## Deploy (redeploy-ready, currently suspended)
+
+Originally live measured; live deployment currently suspended / not
+redeployed. Wording changes only after an actual redeploy is verified.
+
+Docker: `docker build -t mythos . && docker run -p 8000:8000 -e ACCESS_KEY=... mythos`
+or `docker compose up`. Render: blueprint `render.yaml`, Docker runtime,
+health check `/health`, start via Dockerfile CMD (gunicorn).
+Env vars (names only): `ACCESS_KEY`, `MYTHOS_API_KEYS`
+(`sha256hex:scope,...`, scopes read/simulate/admin), `MYTHOS_ENV`,
+`MYTHOS_RATE_LIMIT_PER_MIN`, `MYTHOS_SIMULATE_RATE_LIMIT_PER_MIN`, `PORT`.
+No secrets in image or repo. Startup check: prod mode fails closed
+without keys; verify `/health`, `/version`, seeded `/simulate`.
+Key rotation: add new hash, deploy, remove old. Revoke: remove hash, restart.

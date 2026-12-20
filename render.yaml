@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: mythos-7777
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MYTHOS_ENV
+        value: production
+      - key: ACCESS_KEY
+        sync: false
+      - key: MYTHOS_API_KEYS
+        sync: false
+      - key: MYTHOS_RATE_LIMIT_PER_MIN
+        value: "120"
+      - key: MYTHOS_SIMULATE_RATE_LIMIT_PER_MIN
+        value: "30"

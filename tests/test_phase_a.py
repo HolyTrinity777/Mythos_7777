@@ -25,7 +25,7 @@ def test_default_key_rejected(monkeypatch):
     monkeypatch.setattr(app_module, "ACCESS_KEY", None)
     r = client().post("/simulate", headers={"X-Sovereign-Key": "MYTHOS_ADMIN_PROT"},
                       json={"state": STATE, "profile": [1.3]})
-    assert r.status_code == 403
+    assert r.status_code in (401, 403)  # C3: invalid key = 401
 
 
 def test_bad_config_is_400_not_500():

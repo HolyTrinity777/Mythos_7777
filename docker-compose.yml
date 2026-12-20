@@ -1,0 +1,10 @@
+services:
+  mythos:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      - MYTHOS_ENV=production
+      - ACCESS_KEY
+      - MYTHOS_API_KEYS
+      - MYTHOS_RATE_LIMIT_PER_MIN
+      - MYTHOS_SIMULATE_RATE_LIMIT_PER_MIN

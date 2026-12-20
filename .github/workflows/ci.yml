@@ -9,25 +9,47 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest==9.2.0 ruff==0.17.8
-
       - name: Lint with ruff
         run: ruff check .
-
       - name: Test with pytest
         run: PYTHONPATH=. pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t mythos:test .
+      - name: Run container
+        run: |
+          docker run -d --name mythos -p 8000:8000 \
+            -e ACCESS_KEY=ci-test-key-only -e MYTHOS_ENV=production mythos:test
+      - name: Verify non-root and endpoints
+        run: |
+          test "$(docker exec mythos id -u)" != "0"
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format='{{.State.Health.Status}}' mythos)
+            [ "$status" = "healthy" ] && break
+            sleep 2
+          done
+          test "$(docker inspect --format='{{.State.Health.Status}}' mythos)" = "healthy"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/version)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8000/simulate)" = "401"
+      - name: Stop container
+        if: always()
+        run: docker stop mythos || true
