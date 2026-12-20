@@ -119,7 +119,9 @@ def evaluate_simulation(mode: str = 'STEALTH', target: str = 'pipeline_A', seed:
     spec: TargetSpec = resolve_target({'target_id': target})
     mat = MATERIAL_PARAMS.get(spec.material, MATERIAL_PARAMS['steel'])
     params = FatigueParams(
-        C=mat['C'], m=mat['m'], Y=mat['Y'], sn_C=mat['sn_C'], sn_m=mat['sn_m'],
+        C=mat['C'], m=mat['m'], Y=mat['Y'],
+        sn_C=(2e6 * spec.sn_category ** 3) if spec.sn_category else mat['sn_C'],
+        sn_m=mat['sn_m'],
         damage_limit=spec.damage_limit,
         crack_limit_m=spec.crack_limit_m,
     )
