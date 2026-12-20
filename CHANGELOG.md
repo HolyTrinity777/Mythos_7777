@@ -13,3 +13,14 @@
 - Offline Aeon-Paris bridge harness (tools/bridge_harness.py): internal
   consistency only, residuals per target, never pooled, not physical
   validation. No API change.
+
+## Unreleased — Phase C2 complete
+- Remaining-life distribution per target (tools/remaining_life.py):
+  median + 10/90 percentiles, Monte Carlo + sn_C sensitivity, no single
+  number alone. Seed 42 median cycles: pipeline_A 8.488e6, bridge_B
+  2.986e7, machine_C 1.757e7 at force 1.0.
+- Safety-margin curve p_exceed vs force with horizon axis; p=0.0 at
+  180/1800 blocks, force to 2.0, reported as 0, collapse never faked.
+  Horizons beyond simulated range labelled extrapolated.
+- Aeon dimension unchanged; engines complementary, not interchangeable;
+  bridge mismatch expected, surrogate claim rejected.
