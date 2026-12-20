@@ -101,7 +101,7 @@ def dissolution():
     if target not in ('pipeline_A', 'bridge_B', 'machine_C'):
         return jsonify({'status': 'INVALID_DATA', 'message': 'unknown target'}), 400
     try:
-        seed, sim, final_res, history, force_factor, contagion, spec = evaluate_simulation(mode=mode, target=target)
+        seed, sim, final_res, history, force_factor, contagion, spec = evaluate_simulation(mode=mode, target=target, seed=payload.get('seed'))
         return jsonify({
             'status': 'SIMULATION_COMPLETE',
             'protocol': 'OMEGA-ZERO',
@@ -152,7 +152,7 @@ def pulse():
     try:
         seed, sim, final_res, history, force_factor, contagion, spec = evaluate_simulation(
             mode='ATTACK' if scenario == 'attack' else 'STEALTH',
-            target=target
+            target=target, seed=payload.get('seed')
         )
         return jsonify({
             'status': 'SIMULATION_COMPLETE',

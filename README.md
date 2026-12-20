@@ -42,6 +42,37 @@ The codebase is split into a few layers:
 - `targets_real.py` — target registry and target metadata.
 - `aeon_engine.py` — fatigue, calibration, validation, sensitivity, and reliability logic.
 
+## Two engines, by design
+
+Mythos-Zero runs two engines intentionally. They are not duplicates and
+are not merged.
+
+**Paris/S-N/Miner engine — asset layer** (`endpoints.py`, routes
+`/void/dissolution`, `/pulse`). Target-driven: named assets
+(`pipeline_A`, `bridge_B`, `machine_C`) with registry baselines and
+limits. Fracture mechanics in physical units: stress intensity
+`dK = Y·σ·√(π·a)`, Paris crack growth `da = C·dK^m`, S-N life and Miner
+damage accumulation, resonance amplification, policy actions
+(HOLD / REDUCE_LOAD / REDUCE_SPEED). The force-escalation scan
+(1.0 → 1.20, stopping at collapse probability ≥ 0.95) is resilience /
+safety-margin testing: a collapse-threshold search. Same scan, dual
+reading — attack modelling and safety-margin search. The void/pulse
+naming is deliberate surface identity over this physical engine.
+
+**Aeon engine — instrument/metrology layer** (`aeon_engine.py`, routes
+`/simulate`, `/reliability`, `/sensitivity`, `/calibrate`, `/validate`).
+Caller-driven: state and load profile in, seeded Monte Carlo
+distribution out, plus calibration from observations, validation
+against references, sensitivity and reliability estimation. It answers
+how trustworthy the model is and what matters, not what a named asset
+does.
+
+Evidence: both engines are live measured and runnable; verification is
+by running the code and its tests. Vision, not built yet: a bridge
+that calibrates/validates Aeon against the Paris engine is a future
+Phase B/C design question. It does not exist in the current code, and
+no current output should be read as cross-engine validation.
+
 ## How it works
 
 - A target is selected by `target_id`.

@@ -45,7 +45,7 @@ class AeonEngine:
             state = AeonState(initial.crack_len_m, initial.damage, initial.cycles)
             for load in profile:
                 seed_factor = float(rng.normal(1.0, 0.08))
-                state = self._step(state, load, seed_factor)
+                state = self._step(state, load * self.config.baseline_load, seed_factor)
                 if state.damage >= self.config.damage_limit or state.crack_len_m >= self.config.crack_limit_m:
                     break
             damages.append(state.damage)
@@ -63,22 +63,42 @@ class AeonEngine:
         }
 
     def calibrate(self, observations: List[Dict[str, float]]) -> Dict[str, Any]:
+        """Least-squares fit damage = a*load + b, crack = c*load + d.
+
+        Fitted constants: a, b, c, d. Bounds: a, c clamped >= 0 (damage
+        and crack do not decrease with load); limits derived from the
+        fitted values at mean load, clamped to prior ranges. Residuals:
+        RMSE for damage and crack are reported. Observations only;
+        this does not calibrate against the Paris engine (not built).
+        """
         if not observations:
             return {'status': 'NO_DATA', 'message': 'No observations provided'}
-        loads = [float(o.get('load', 1.0)) for o in observations if 'load' in o]
-        damages = [float(o.get('damage', 0.0)) for o in observations if 'damage' in o]
-        cracks = [float(o.get('crack_len_m', 0.0)) for o in observations if 'crack_len_m' in o]
-        if not loads or not damages:
-            return {'status': 'INVALID_DATA', 'message': 'Need load and damage fields'}
+        loads = np.array([float(o['load']) for o in observations if 'load' in o], dtype=float)
+        damages = np.array([float(o['damage']) for o in observations if 'damage' in o], dtype=float)
+        cracks = np.array([float(o['crack_len_m']) for o in observations if 'crack_len_m' in o], dtype=float)
+        if len(loads) < 2 or len(damages) != len(loads):
+            return {'status': 'INVALID_DATA', 'message': 'Need >=2 observations with load and damage'}
+        A = np.vstack([loads, np.ones_like(loads)]).T
+        (a, b), *_ = np.linalg.lstsq(A, damages, rcond=None)
+        a = max(0.0, float(a))
+        b = float(b)
+        rmse_damage = float(np.sqrt(np.mean((damages - (a * loads + b)) ** 2)))
+        c = d = rmse_crack = None
+        if len(cracks) == len(loads):
+            (c, d), *_ = np.linalg.lstsq(A, cracks, rcond=None)
+            c = max(0.0, float(c))
+            d = float(d)
+            rmse_crack = float(np.sqrt(np.mean((cracks - (c * loads + d)) ** 2)))
         avg_load = float(np.mean(loads))
-        avg_damage = float(np.mean(damages))
-        new_limit = float(min(0.98, max(0.55, avg_damage + 0.15)))
-        new_crack = float(min(0.05, max(0.005, (np.mean(cracks) if cracks else self.config.crack_limit_m) * 1.2)))
-        self.config.damage_limit = new_limit
-        self.config.crack_limit_m = new_crack
         self.config.baseline_load = avg_load
+        self.config.damage_limit = float(min(0.98, max(0.55, a * avg_load + b + 0.15)))
+        if c is not None:
+            self.config.crack_limit_m = float(min(0.05, max(0.005, (c * avg_load + d) * 1.2)))
         return {
             'status': 'CALIBRATED',
+            'fit': {'damage_slope_a': a, 'damage_intercept_b': b,
+                    'crack_slope_c': c, 'crack_intercept_d': d},
+            'residuals': {'rmse_damage': rmse_damage, 'rmse_crack_m': rmse_crack},
             'baseline_load': self.config.baseline_load,
             'damage_limit': self.config.damage_limit,
             'crack_limit_m': self.config.crack_limit_m,
@@ -103,15 +123,15 @@ class AeonEngine:
             'validation_score': float(max(0.0, 1.0 - (mae_damage + mae_crack * 50.0) / 2.0)),
         }
 
-    def sensitivity(self, initial: AeonState, profile: List[float], deltas: Dict[str, float] = None) -> Dict[str, Any]:
+    def sensitivity(self, initial: AeonState, profile: List[float], deltas: Dict[str, float] = None, seed: int = 0) -> Dict[str, Any]:
         deltas = deltas or {'baseline_load': 0.10, 'damage_limit': 0.03, 'crack_limit_m': 0.003}
-        base = self.simulate(initial, profile, trials=50)
+        base = self.simulate(initial, profile, trials=50, seed=seed)  # common random numbers
         base_prob = base['collapse_probability']
         results = []
         for name, delta in deltas.items():
             old = getattr(self.config, name)
             setattr(self.config, name, old + delta)
-            perturbed = self.simulate(initial, profile, trials=50)
+            perturbed = self.simulate(initial, profile, trials=50, seed=seed)
             setattr(self.config, name, old)
             results.append({
                 'parameter': name,
