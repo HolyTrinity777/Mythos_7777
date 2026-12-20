@@ -5,6 +5,23 @@ Mythos-Zero is a **target-driven structural simulation API** for modeling resona
 
 It is built as a Flask service with a Monte Carlo fatigue engine and a real target registry. The system is designed to run on lightweight cloud infrastructure such as Render while still exposing a clear, data-driven simulation workflow.
 
+## Quickstart
+
+```bash
+git clone https://github.com/HolyTrinity777/Mythos_7777
+cd Mythos_7777
+pip install -r requirements.txt
+ACCESS_KEY=change-me python3 app.py
+curl localhost:5000/health
+curl -X POST localhost:5000/simulate \
+  -H 'Content-Type: application/json' -H 'X-Sovereign-Key: change-me' \
+  -d '{"state":{"crack_len_m":0.005,"damage":0.45,"cycles":1200},"profile":[1.3,1.35,1.4],"seed":7}'
+```
+
+`ACCESS_KEY` is required: with no `ACCESS_KEY` set, every authenticated
+route fails closed (403). There is no default key.
+Run tests with `pip install pytest==9.2.0 && PYTHONPATH=. pytest -q`.
+
 ## What this project is
 
 Mythos-Zero is an HTTP API that provides:
@@ -92,20 +109,25 @@ Each target contains:
 
 ## Example response shape
 
+`POST /simulate` (seed 7, payload in Quickstart) returns:
+
 ```json
 {
-  "status": "SIMULATION_COMPLETE",
-  "target": "pipeline_A",
-  "blueprint": {
-    "force_factor": 1.2,
-    "mean_damage": 0.0877,
-    "max_damage": 0.0885,
-    "mean_crack_m": 0.001206,
-    "max_crack_m": 0.001207,
-    "collapse_probability": 0.0
+  "status": "SIMULATED",
+  "result": {
+    "mean_damage": 0.4730,
+    "max_damage": 0.4749,
+    "mean_crack_m": 0.005195,
+    "max_crack_m": 0.005211,
+    "collapse_probability": 0.0,
+    "damage_band": [0.4718, 0.4742],
+    "crack_band": [0.005185, 0.005205]
   }
 }
 ```
+
+`POST /void/dissolution` and `POST /pulse` return
+`status: SIMULATION_COMPLETE` with a `blueprint` object instead.
 
 ## Calibration
 
@@ -194,6 +216,23 @@ The API uses a header-based access check:
 
 The value must match `ACCESS_KEY` in the environment.
 
+## Quickstart
+
+```bash
+git clone https://github.com/HolyTrinity777/Mythos_7777
+cd Mythos_7777
+pip install -r requirements.txt
+ACCESS_KEY=change-me python3 app.py
+curl localhost:5000/health
+curl -X POST localhost:5000/simulate \
+  -H 'Content-Type: application/json' -H 'X-Sovereign-Key: change-me' \
+  -d '{"state":{"crack_len_m":0.005,"damage":0.45,"cycles":1200},"profile":[1.3,1.35,1.4],"seed":7}'
+```
+
+`ACCESS_KEY` is required: with no `ACCESS_KEY` set, every authenticated
+route fails closed (403). There is no default key.
+Run tests with `pip install pytest==9.2.0 && PYTHONPATH=. pytest -q`.
+
 ## What this project is not
 
 This is not a general intelligence system or autonomous agent by itself. It is a structured simulation backend with a brand and naming layer built around the Mythos-Zero concept.
@@ -206,4 +245,3 @@ MIT.
 
 YOIHENBA SOUGAIJAM
 date 15 may 2026
-```

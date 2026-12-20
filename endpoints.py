@@ -13,7 +13,7 @@ from targets_real import resolve_target, TargetSpec
 
 ENDPOINTS = Blueprint('endpoints', __name__)
 
-ACCESS_KEY = os.environ.get('ACCESS_KEY', 'MYTHOS_ADMIN_PROT')
+ACCESS_KEY = os.environ.get('ACCESS_KEY')  # fail closed: no default key
 ENTROPY_MODE = os.environ.get('ENTROPY_MODE', 'time')
 
 @dataclass
