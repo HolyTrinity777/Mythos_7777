@@ -1,9 +1,10 @@
 from flask import Flask, request, jsonify
+import hmac
 import os
 from endpoints import ENDPOINTS, ACCESS_KEY, evaluate_simulation
 from aeon_engine import AeonEngine, AeonConfig, AeonState
-from pydantic import BaseModel, Field, ValidationError
-from typing import List, Optional
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from typing import Annotated, List, Optional
 
 app = Flask(__name__)
 app.register_blueprint(ENDPOINTS)
@@ -26,31 +27,43 @@ class ValidateItem(BaseModel):
     damage: float = Field(..., ge=0, le=1)
     crack_len_m: float = Field(..., ge=0)
 
+class Config(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    horizon_s: int = Field(1200, gt=0, le=86400)
+    baseline_load: float = Field(1.0, gt=0)
+    damage_limit: float = Field(0.85, gt=0, le=1)
+    crack_limit_m: float = Field(0.02, gt=0)
+    n_trials: int = Field(80, ge=1, le=2000)
+
+Profile = List[Annotated[float, Field(gt=0)]]
+
 class CalibrateRequest(BaseModel):
-    observations: List[Observation]
-    config: dict = {}
+    observations: List[Observation] = Field(..., min_length=1, max_length=10000)
+    config: Config = Config()
 
 class ValidateRequest(BaseModel):
-    predictions: List[ValidateItem]
-    references: List[ValidateItem]
-    config: dict = {}
+    predictions: List[ValidateItem] = Field(..., min_length=1, max_length=10000)
+    references: List[ValidateItem] = Field(..., min_length=1, max_length=10000)
+    config: Config = Config()
 
 class SimulateRequest(BaseModel):
     state: State
-    profile: List[float]
+    profile: Profile = Field(..., min_length=1, max_length=10000)
     seed: Optional[int] = None
-    config: dict = {}
+    config: Config = Config()
 
 class SensitivityRequest(BaseModel):
     state: State
-    profile: List[float]
+    profile: Profile = Field(..., min_length=1, max_length=10000)
     deltas: Optional[dict] = None
-    config: dict = {}
+    config: Config = Config()
 
 
 def _auth():
     key = request.headers.get('X-Sovereign-Key')
-    return key == ACCESS_KEY
+    if not ACCESS_KEY or not key:
+        return False
+    return hmac.compare_digest(key, ACCESS_KEY)
 
 
 def _bad_validation(err):
@@ -81,9 +94,13 @@ def dissolution():
     if not _auth():
         return jsonify({'status': 'error', 'message': 'Void Access Denied'}), 403
     payload = request.get_json(silent=True) or {}
+    mode = str(payload.get('mode', 'STEALTH')).upper()
+    target = payload.get('target', 'pipeline_A')
+    if mode not in ('STEALTH', 'ATTACK'):
+        return jsonify({'status': 'INVALID_DATA', 'message': 'mode must be STEALTH or ATTACK'}), 400
+    if target not in ('pipeline_A', 'bridge_B', 'machine_C'):
+        return jsonify({'status': 'INVALID_DATA', 'message': 'unknown target'}), 400
     try:
-        mode = str(payload.get('mode', 'STEALTH')).upper()
-        target = payload.get('target', 'pipeline_A')
         seed, sim, final_res, history, force_factor, contagion, spec = evaluate_simulation(mode=mode, target=target)
         return jsonify({
             'status': 'SIMULATION_COMPLETE',
@@ -118,17 +135,21 @@ def dissolution():
             },
             'engine': 'Omega-Zero-Dissolution-Substrate'
         })
-    except Exception as e:
-        return jsonify({'status': 'ERROR', 'message': str(e), 'target': payload.get('target', 'pipeline_A')}), 500
+    except Exception:
+        return jsonify({'status': 'ERROR', 'message': 'simulation failed', 'target': payload.get('target', 'pipeline_A')}), 500
 
 @app.route('/pulse', methods=['POST'])
 def pulse():
     if not _auth():
         return jsonify({'status': 'error', 'message': 'Unauthorized Substrate Access'}), 403
     payload = request.get_json(silent=True) or {}
+    target = payload.get('target', 'pipeline_A')
+    scenario = str(payload.get('scenario', 'default')).lower()
+    if scenario not in ('default', 'stealth', 'attack'):
+        return jsonify({'status': 'INVALID_DATA', 'message': 'scenario must be default, stealth or attack'}), 400
+    if target not in ('pipeline_A', 'bridge_B', 'machine_C'):
+        return jsonify({'status': 'INVALID_DATA', 'message': 'unknown target'}), 400
     try:
-        target = payload.get('target', 'pipeline_A')
-        scenario = str(payload.get('scenario', 'default')).lower()
         seed, sim, final_res, history, force_factor, contagion, spec = evaluate_simulation(
             mode='ATTACK' if scenario == 'attack' else 'STEALTH',
             target=target
@@ -168,8 +189,8 @@ def pulse():
             },
             'engine': 'Mythos-Zero-Terminal-Singularity'
         })
-    except Exception as e:
-        return jsonify({'status': 'ERROR', 'message': str(e), 'target': payload.get('target', 'pipeline_A')}), 500
+    except Exception:
+        return jsonify({'status': 'ERROR', 'message': 'simulation failed', 'target': payload.get('target', 'pipeline_A')}), 500
 
 
 @app.route('/calibrate', methods=['POST'])
@@ -181,7 +202,7 @@ def calibrate():
         data = CalibrateRequest(**payload)
     except ValidationError as e:
         return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config))
+    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
     return jsonify(eng.calibrate([o.model_dump() for o in data.observations]))
 
 @app.route('/validate', methods=['POST'])
@@ -193,7 +214,9 @@ def validate():
         data = ValidateRequest(**payload)
     except ValidationError as e:
         return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config))
+    if len(data.predictions) != len(data.references):
+        return jsonify({'status': 'INVALID_DATA', 'message': 'predictions and references must have equal length'}), 400
+    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
     return jsonify(eng.validate([p.model_dump() for p in data.predictions], [r.model_dump() for r in data.references]))
 
 @app.route('/sensitivity', methods=['POST'])
@@ -205,7 +228,9 @@ def sensitivity():
         data = SensitivityRequest(**payload)
     except ValidationError as e:
         return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config))
+    if data.deltas and not set(data.deltas) <= {'baseline_load', 'damage_limit', 'crack_limit_m'}:
+        return jsonify({'status': 'INVALID_DATA', 'message': 'unknown sensitivity parameter'}), 400
+    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
     initial = AeonState(**data.state.model_dump())
     return jsonify(eng.sensitivity(initial, data.profile, data.deltas or None))
 
@@ -218,7 +243,7 @@ def reliability():
         data = SimulateRequest(**payload)
     except ValidationError as e:
         return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config))
+    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
     initial = AeonState(**data.state.model_dump())
     sim = eng.simulate(initial, data.profile, seed=data.seed)
     p = sim['collapse_probability']
@@ -233,9 +258,13 @@ def simulate():
         data = SimulateRequest(**payload)
     except ValidationError as e:
         return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config))
+    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
     initial = AeonState(**data.state.model_dump())
     return jsonify({'status': 'SIMULATED', 'result': eng.simulate(initial, data.profile, seed=data.seed)})
+
+@app.errorhandler(500)
+def _500(e):
+    return jsonify({'status': 'ERROR', 'message': 'internal error'}), 500
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
