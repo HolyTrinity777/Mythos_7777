@@ -28,3 +28,10 @@ def test_bridge_harness_per_target():
     assert r['target'] == 'pipeline_A'
     assert r['rmse_damage'] >= 0
     assert 'not physical validation' in r['note']
+
+
+def test_long_horizon_bridge_criteria_reported():
+    from tools.bridge_harness import long_horizon_test
+    r = long_horizon_test('pipeline_A')
+    assert r['rel_rmse_pct_of_increment'] is not None
+    assert r['surrogate_criteria_met'] is False  # measured C2 result, seed 42
