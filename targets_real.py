@@ -93,6 +93,22 @@ TARGET_LIBRARY: Dict[str, TargetSpec] = {
     ),
 }
 
+# Paris-law constants per material, da/dN in m/cycle, dK in MPa*sqrt(m).
+# steel (ferritic-pearlitic): C=6.9e-12, m=3.0 -- BS 7910 section 8.
+# alloy_steel (martensitic): C=1.4e-11, m=2.25 -- BS 7910 section 8.
+# reinforced_concrete: C=1.11e-13, m=7.92 -- Appl. Sci. 2026, 16, 209,
+#   fatigue tests for RC bridge decks, doi:10.3390/app16010209.
+# Y=1.12 is the standard free-surface edge-crack geometry factor
+# (geometry, not material; Anderson, Fracture Mechanics).
+# S-N slope sn_m=3 per EN 1993-1-9 (Eurocode 3-1-9) welded-detail curves.
+# sn_C is retained from the original code pending an owner-chosen
+# Eurocode detail category; it is not yet source-derived.
+MATERIAL_PARAMS = {
+    'steel': {'C': 6.9e-12, 'm': 3.0, 'Y': 1.12, 'sn_C': 5e10, 'sn_m': 3.0},
+    'alloy_steel': {'C': 1.4e-11, 'm': 2.25, 'Y': 1.12, 'sn_C': 5e10, 'sn_m': 3.0},
+    'reinforced_concrete': {'C': 1.11e-13, 'm': 7.92, 'Y': 1.12, 'sn_C': 5e10, 'sn_m': 3.0},
+}
+
 def list_targets() -> List[Dict[str, Any]]:
     return [asdict(v) for v in TARGET_LIBRARY.values()]
 

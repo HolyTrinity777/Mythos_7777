@@ -7,9 +7,8 @@ from enum import Enum
 from math import pi, sqrt
 from typing import List, Dict, Any
 import statistics as stats
-import numpy as np
 
-from targets_real import resolve_target, TargetSpec
+from targets_real import MATERIAL_PARAMS, list_targets, resolve_target, TargetSpec
 
 ENDPOINTS = Blueprint('endpoints', __name__)
 
@@ -70,15 +69,15 @@ class ResonanceMonteCarlo:
             last_cycle=state.last_cycle + delta_cycles,
         )
 
-    def simulate_policy(self, initial: FatigueState, policy: List[Action], trials: int = 50, force_amp: float = 1.0) -> Dict[str, Any]:
+    def simulate_policy(self, initial: FatigueState, policy: List[Action], trials: int = 50, force_amp: float = 1.0, rng=None, sigma_mean: float = 24.0) -> Dict[str, Any]:
         terminal_damage = []
         terminal_crack = []
         exceed = 0
         for _ in range(trials):
             s = FatigueState(initial.crack_len_m, initial.damage, initial.last_cycle)
             for action in policy:
-                sigma = max(1.0, random.gauss(24.0, 3.5)) * force_amp
-                cycles = max(1, int(random.gauss(20, 3)))
+                sigma = max(1.0, (rng.gauss(sigma_mean, 3.5) if rng else random.gauss(sigma_mean, 3.5))) * force_amp
+                cycles = max(1, int(rng.gauss(20, 3) if rng else random.gauss(20, 3)))
                 sigma_eff = sigma * self.resonance_amp * ACTION_STRESS_FACTOR.get(action, 1.0)
                 s = self.update_damage(s, sigma_eff, cycles)
                 if s.damage >= self.params.damage_limit or s.crack_len_m >= self.params.crack_limit_m:
@@ -113,17 +112,14 @@ def _build_policy(mode: str, blocks: int) -> List[Action]:
     return [Action.HOLD] * blocks
 
 
-def evaluate_simulation(mode: str = 'STEALTH', target: str = 'pipeline_A'):
-    seed = int(time.time() * 1000000) % 2_147_483_647
-    random.seed(seed)
-    np.random.seed(seed)
+def evaluate_simulation(mode: str = 'STEALTH', target: str = 'pipeline_A', seed: int = None):
+    if seed is None:
+        seed = int(time.time() * 1000000) % 2_147_483_647
+    rng = random.Random(seed)
     spec: TargetSpec = resolve_target({'target_id': target})
+    mat = MATERIAL_PARAMS.get(spec.material, MATERIAL_PARAMS['steel'])
     params = FatigueParams(
-        C=5e-11,
-        m=3.0,
-        Y=1.12,
-        sn_C=5e10,
-        sn_m=3.0,
+        C=mat['C'], m=mat['m'], Y=mat['Y'], sn_C=mat['sn_C'], sn_m=mat['sn_m'],
         damage_limit=spec.damage_limit,
         crack_limit_m=spec.crack_limit_m,
     )
@@ -135,7 +131,7 @@ def evaluate_simulation(mode: str = 'STEALTH', target: str = 'pipeline_A'):
     final_res = None
     force_factor = 1.0
     for force_factor in [1.0, 1.05, 1.10, 1.15, 1.20]:
-        final_res = sim.simulate_policy(initial, policy, trials=40, force_amp=force_factor)
+        final_res = sim.simulate_policy(initial, policy, trials=40, force_amp=force_factor, rng=rng, sigma_mean=spec.baseline_load)
         history.append({'force_amp': force_factor, **final_res})
         if final_res['p_exceed'] >= 0.95:
             break
@@ -152,4 +148,4 @@ def ping():
 
 @ENDPOINTS.route('/targets', methods=['GET'])
 def targets():
-    return jsonify({'status': 'ok', 'targets': ['pipeline_A', 'bridge_B', 'machine_C']})
+    return jsonify({'status': 'ok', 'targets': list_targets()})
