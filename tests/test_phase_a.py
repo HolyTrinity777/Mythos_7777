@@ -1,14 +1,20 @@
-import os
 import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-os.environ["ACCESS_KEY"] = "testkey"
 
-from app import app  # noqa: E402
+import pytest
+
+import app as app_module
+from app import app
 
 H = {"X-Sovereign-Key": "testkey"}
 STATE = {"crack_len_m": 0.005, "damage": 0.45, "cycles": 1200}
+
+
+@pytest.fixture(autouse=True)
+def _key(monkeypatch):
+    monkeypatch.setattr(app_module, "ACCESS_KEY", "testkey")
 
 
 def client():
@@ -16,7 +22,6 @@ def client():
 
 
 def test_default_key_rejected(monkeypatch):
-    import app as app_module
     monkeypatch.setattr(app_module, "ACCESS_KEY", None)
     r = client().post("/simulate", headers={"X-Sovereign-Key": "MYTHOS_ADMIN_PROT"},
                       json={"state": STATE, "profile": [1.3]})
