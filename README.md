@@ -69,10 +69,19 @@ does.
 
 Evidence: both engines were live measured previously; the live
 deployment is currently suspended / not redeployed. Verification now
-is runnable MIT open-source code, its tests and CI. Vision, not built yet: a bridge
-that calibrates/validates Aeon against the Paris engine is a future
-Phase B/C design question. It does not exist in the current code, and
-no current output should be read as cross-engine validation.
+is runnable MIT open-source code, its tests and CI.
+
+Bridge, built as an offline diagnostic only (`tools/bridge_harness.py`):
+Aeon load scale fitted against Paris terminal damage per target,
+residuals reported per target, never pooled. Longer-horizon test
+(fit at 10× horizon, validate at 100×): relative RMSE 15.3%
+(pipeline_A), 16.7% (bridge_B), 18.3% (machine_C) against a ≤5%
+criterion — criteria NOT met on any target, surrogate claim
+rejected. Aeon is a different dimension by intention; the mismatch
+is expected. The engines are complementary, not interchangeable,
+and Aeon maths is not changed to a Paris cubic copy. The bridge is
+internal consistency checking, not physical validation, and no
+output should be read as cross-engine validation.
 
 ## How it works
 
@@ -230,40 +239,15 @@ Example payload:
 }
 ```
 
-## Deployment
+## Deployment and security
 
-The service is designed to run on Render or any similar Flask host.
-
-Typical setup:
-
-- Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn app:app --bind 0.0.0.0:$PORT --log-level debug --access-logfile - --error-logfile -`
-- Environment variables: `ACCESS_KEY`, `PORT`, `PYTHONUNBUFFERED`
-
-## Security
-
-The API uses a header-based access check:
-
-- `X-Sovereign-Key`
-
-The value must match `ACCESS_KEY` in the environment.
-
-## Quickstart
-
-```bash
-git clone https://github.com/HolyTrinity777/Mythos_7777
-cd Mythos_7777
-pip install -r requirements.txt
-ACCESS_KEY=change-me python3 app.py
-curl localhost:5000/health
-curl -X POST localhost:5000/simulate \
-  -H 'Content-Type: application/json' -H 'X-Sovereign-Key: change-me' \
-  -d '{"state":{"crack_len_m":0.005,"damage":0.45,"cycles":1200},"profile":[1.3,1.35,1.4],"seed":7}'
-```
-
-`ACCESS_KEY` is required: with no `ACCESS_KEY` set, every authenticated
-route fails closed (403). There is no default key.
-Run tests with `pip install pytest==9.2.0 && PYTHONPATH=. pytest -q`.
+See "Deploy (redeploy-ready, currently suspended)" below: Docker /
+docker compose, Render blueprint (`render.yaml`), hashed scoped API
+keys (`MYTHOS_API_KEYS`, scopes read / simulate / admin; legacy
+`ACCESS_KEY` = admin), per-key and per-IP rate limiting
+(429 + Retry-After), `/v1` versioning with unversioned routes
+preserved, fail-closed in production without keys. Originally live
+measured; currently suspended / not redeployed.
 
 ## What this project is not
 
