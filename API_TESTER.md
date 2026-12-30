@@ -5,10 +5,10 @@ a local key. In your API tester app, every authenticated request needs
 header `X-Sovereign-Key: <that key>` and, for POST, header
 `Content-Type: application/json` with the JSON body shown.
 
-Base URL: `http://127.0.0.1:8000`
-(127.0.0.1 is loopback — the phone/device talking to itself. If the
-endpoint runs on another device on the same Wi-Fi, use that device's
-local address instead, with `HOST=0.0.0.0` set where it runs.)
+Base URL: the one printed at startup (loopback — the phone/device
+talking to itself. If the endpoint runs on another device on the
+same Wi-Fi, use that device's local address instead, with
+`HOST=0.0.0.0` set where it runs.)
 
 ## Public — no key
 

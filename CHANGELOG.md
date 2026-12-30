@@ -20,7 +20,7 @@
 - Deployment ground changed by owner choice: hosted/Render road
   removed (render.yaml, Dockerfile, compose, gunicorn deleted);
   Mythos-Zero deploys as a local live endpoint,
-  `python3 run_local.py` -> http://127.0.0.1:8000, printing a fresh
+  `python3 run_local.py`, printing its base URL and a fresh
   local key that lives only in the running process.
 - Pydantic replaced with plain-Python validation: same fields,
   limits and 400 INVALID_DATA answers, no native-code dependency,
