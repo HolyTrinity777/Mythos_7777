@@ -4,8 +4,6 @@ import os
 from endpoints import ENDPOINTS, ACCESS_KEY, evaluate_simulation
 from aeon_engine import AeonEngine, AeonConfig, AeonState
 from security import authenticate, check as _security_check
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from typing import Annotated, List, Optional
 
 app = Flask(__name__)
 app.register_blueprint(ENDPOINTS)
@@ -28,58 +26,160 @@ def _security():
 @app.route('/v1/version', methods=['GET'])
 @app.route('/v1/health', methods=['GET'])
 def version():
-    return jsonify({'service': 'Mythos-Zero', 'version': '4.1.0', 'api': 'v1',
+    return jsonify({'service': 'Mythos-Zero', 'version': '4.2.0', 'api': 'v1',
                     'deprecation': 'unversioned routes preserved; /v1 is canonical; '
                     'breaking changes only in a new major API version with 90-day notice'})
 
-class Observation(BaseModel):
-    timestamp: Optional[str] = None
-    load: float = Field(..., gt=0)
-    damage: float = Field(..., ge=0, le=1)
-    crack_len_m: float = Field(..., ge=0)
-    temperature_c: Optional[float] = None
-    humidity_pct: Optional[float] = None
-    source: Optional[str] = None
+# Plain-Python request validation (local endpoint deployment).
+# Same fields, limits and 400 answers as the former Pydantic models,
+# with no native-code dependency, so the service runs in a-Shell on
+# iPhone (pure-Python packages only) as well as on any computer.
 
-class State(BaseModel):
-    crack_len_m: float = Field(..., ge=0)
-    damage: float = Field(..., ge=0, le=1)
-    cycles: int = Field(..., ge=0)
+class InvalidData(Exception):
+    def __init__(self, errors):
+        super().__init__('invalid data')
+        self.errors = errors
 
-class ValidateItem(BaseModel):
-    damage: float = Field(..., ge=0, le=1)
-    crack_len_m: float = Field(..., ge=0)
 
-class Config(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    horizon_s: int = Field(1200, gt=0, le=86400)
-    baseline_load: float = Field(1.0, gt=0)
-    damage_limit: float = Field(0.85, gt=0, le=1)
-    crack_limit_m: float = Field(0.02, gt=0)
-    n_trials: int = Field(80, ge=1, le=2000)
+def _err(errors, loc, msg):
+    errors.append({'loc': loc, 'msg': msg, 'type': 'value_error'})
 
-Profile = List[Annotated[float, Field(gt=0)]]
 
-class CalibrateRequest(BaseModel):
-    observations: List[Observation] = Field(..., min_length=1, max_length=10000)
-    config: Config = Config()
+def _number(value, loc, errors, gt=None, ge=None, le=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _err(errors, loc, 'must be a number')
+        return None
+    value = float(value)
+    if gt is not None and not value > gt:
+        _err(errors, loc, f'must be > {gt}')
+    if ge is not None and not value >= ge:
+        _err(errors, loc, f'must be >= {ge}')
+    if le is not None and not value <= le:
+        _err(errors, loc, f'must be <= {le}')
+    return value
 
-class ValidateRequest(BaseModel):
-    predictions: List[ValidateItem] = Field(..., min_length=1, max_length=10000)
-    references: List[ValidateItem] = Field(..., min_length=1, max_length=10000)
-    config: Config = Config()
 
-class SimulateRequest(BaseModel):
-    state: State
-    profile: Profile = Field(..., min_length=1, max_length=10000)
-    seed: Optional[int] = None
-    config: Config = Config()
+def _integer(value, loc, errors, gt=None, ge=None, le=None):
+    if isinstance(value, bool) or not isinstance(value, int):
+        _err(errors, loc, 'must be an integer')
+        return None
+    if gt is not None and not value > gt:
+        _err(errors, loc, f'must be > {gt}')
+    if ge is not None and not value >= ge:
+        _err(errors, loc, f'must be >= {ge}')
+    if le is not None and not value <= le:
+        _err(errors, loc, f'must be <= {le}')
+    return value
 
-class SensitivityRequest(BaseModel):
-    state: State
-    profile: Profile = Field(..., min_length=1, max_length=10000)
-    deltas: Optional[dict] = None
-    config: Config = Config()
+
+def _mapping(value, loc, errors):
+    if not isinstance(value, dict):
+        _err(errors, loc, 'must be an object')
+        return {}
+    return value
+
+
+def _config(raw, errors):
+    raw = _mapping(raw if raw is not None else {}, ['config'], errors)
+    allowed = {'horizon_s', 'baseline_load', 'damage_limit',
+               'crack_limit_m', 'n_trials'}
+    for key in raw:
+        if key not in allowed:
+            _err(errors, ['config', key], 'extra field not permitted')
+    return {
+        'horizon_s': _integer(raw.get('horizon_s', 1200),
+                              ['config', 'horizon_s'], errors, gt=0, le=86400),
+        'baseline_load': _number(raw.get('baseline_load', 1.0),
+                                 ['config', 'baseline_load'], errors, gt=0),
+        'damage_limit': _number(raw.get('damage_limit', 0.85),
+                                ['config', 'damage_limit'], errors, gt=0, le=1),
+        'crack_limit_m': _number(raw.get('crack_limit_m', 0.02),
+                                 ['config', 'crack_limit_m'], errors, gt=0),
+        'n_trials': _integer(raw.get('n_trials', 80),
+                             ['config', 'n_trials'], errors, ge=1, le=2000),
+    }
+
+
+def _state(raw, errors):
+    raw = _mapping(raw, ['state'], errors)
+    return {
+        'crack_len_m': _number(raw.get('crack_len_m'),
+                               ['state', 'crack_len_m'], errors, ge=0),
+        'damage': _number(raw.get('damage'), ['state', 'damage'],
+                          errors, ge=0, le=1),
+        'cycles': _integer(raw.get('cycles'), ['state', 'cycles'],
+                           errors, ge=0),
+    }
+
+
+def _profile(raw, errors):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 10000:
+        _err(errors, ['profile'], 'must be a list of 1 to 10000 numbers')
+        return []
+    return [_number(v, ['profile', i], errors, gt=0)
+            for i, v in enumerate(raw)]
+
+
+def _items(raw, name, errors, observation=False):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 10000:
+        _err(errors, [name], 'must be a list of 1 to 10000 objects')
+        return []
+    out = []
+    for i, item in enumerate(raw):
+        item = _mapping(item, [name, i], errors)
+        entry = {}
+        if observation:
+            entry['load'] = _number(item.get('load'), [name, i, 'load'],
+                                    errors, gt=0)
+            for opt in ('timestamp', 'source'):
+                entry[opt] = item.get(opt)
+            for opt in ('temperature_c', 'humidity_pct'):
+                entry[opt] = (_number(item[opt], [name, i, opt], errors)
+                              if item.get(opt) is not None else None)
+        entry['damage'] = _number(item.get('damage'), [name, i, 'damage'],
+                                  errors, ge=0, le=1)
+        entry['crack_len_m'] = _number(item.get('crack_len_m'),
+                                       [name, i, 'crack_len_m'], errors, ge=0)
+        out.append(entry)
+    return out
+
+
+def _seed(raw, errors):
+    if raw is None:
+        return None
+    return _integer(raw, ['seed'], errors)
+
+
+def _parse(payload, kind):
+    payload = payload if isinstance(payload, dict) else {}
+    errors = []
+    if kind == 'calibrate':
+        data = {'observations': _items(payload.get('observations'),
+                                       'observations', errors, True),
+                'config': _config(payload.get('config'), errors)}
+    elif kind == 'validate':
+        data = {'predictions': _items(payload.get('predictions'),
+                                      'predictions', errors),
+                'references': _items(payload.get('references'),
+                                     'references', errors),
+                'config': _config(payload.get('config'), errors)}
+    elif kind == 'sensitivity':
+        deltas = payload.get('deltas')
+        if deltas is not None and not isinstance(deltas, dict):
+            _err(errors, ['deltas'], 'must be an object')
+            deltas = None
+        data = {'state': _state(payload.get('state'), errors),
+                'profile': _profile(payload.get('profile'), errors),
+                'deltas': deltas,
+                'config': _config(payload.get('config'), errors)}
+    else:  # simulate / reliability
+        data = {'state': _state(payload.get('state'), errors),
+                'profile': _profile(payload.get('profile'), errors),
+                'seed': _seed(payload.get('seed'), errors),
+                'config': _config(payload.get('config'), errors)}
+    if errors:
+        raise InvalidData(errors)
+    return data
 
 
 def _auth():
@@ -96,7 +196,7 @@ def _bad_validation(err):
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify({'status': 'ok', 'service': 'Mythos-Zero', 'version': '4.1.0', 'mode': 'unified'})
+    return jsonify({'status': 'ok', 'service': 'Mythos-Zero', 'version': '4.2.0', 'mode': 'unified'})
 
 @app.route('/void/autonomy', methods=['GET'])
 def autonomy():
@@ -224,11 +324,11 @@ def calibrate():
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
     payload = request.get_json(silent=True) or {}
     try:
-        data = CalibrateRequest(**payload)
-    except ValidationError as e:
-        return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
-    return jsonify(eng.calibrate([o.model_dump() for o in data.observations]))
+        data = _parse(payload, 'calibrate')
+    except InvalidData as e:
+        return _bad_validation(e.errors)
+    eng = AeonEngine(AeonConfig(**data['config']))
+    return jsonify(eng.calibrate(data['observations']))
 
 @app.route('/validate', methods=['POST'])
 def validate():
@@ -236,13 +336,13 @@ def validate():
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
     payload = request.get_json(silent=True) or {}
     try:
-        data = ValidateRequest(**payload)
-    except ValidationError as e:
-        return _bad_validation(e.errors())
-    if len(data.predictions) != len(data.references):
+        data = _parse(payload, 'validate')
+    except InvalidData as e:
+        return _bad_validation(e.errors)
+    if len(data['predictions']) != len(data['references']):
         return jsonify({'status': 'INVALID_DATA', 'message': 'predictions and references must have equal length'}), 400
-    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
-    return jsonify(eng.validate([p.model_dump() for p in data.predictions], [r.model_dump() for r in data.references]))
+    eng = AeonEngine(AeonConfig(**data['config']))
+    return jsonify(eng.validate(data['predictions'], data['references']))
 
 @app.route('/sensitivity', methods=['POST'])
 def sensitivity():
@@ -250,14 +350,14 @@ def sensitivity():
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
     payload = request.get_json(silent=True) or {}
     try:
-        data = SensitivityRequest(**payload)
-    except ValidationError as e:
-        return _bad_validation(e.errors())
-    if data.deltas and not set(data.deltas) <= {'baseline_load', 'damage_limit', 'crack_limit_m'}:
+        data = _parse(payload, 'sensitivity')
+    except InvalidData as e:
+        return _bad_validation(e.errors)
+    if data['deltas'] and not set(data['deltas']) <= {'baseline_load', 'damage_limit', 'crack_limit_m'}:
         return jsonify({'status': 'INVALID_DATA', 'message': 'unknown sensitivity parameter'}), 400
-    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
-    initial = AeonState(**data.state.model_dump())
-    return jsonify(eng.sensitivity(initial, data.profile, data.deltas or None))
+    eng = AeonEngine(AeonConfig(**data['config']))
+    initial = AeonState(**data['state'])
+    return jsonify(eng.sensitivity(initial, data['profile'], data['deltas'] or None))
 
 @app.route('/reliability', methods=['POST'])
 def reliability():
@@ -265,12 +365,12 @@ def reliability():
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
     payload = request.get_json(silent=True) or {}
     try:
-        data = SimulateRequest(**payload)
-    except ValidationError as e:
-        return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
-    initial = AeonState(**data.state.model_dump())
-    sim = eng.simulate(initial, data.profile, seed=data.seed)
+        data = _parse(payload, 'simulate')
+    except InvalidData as e:
+        return _bad_validation(e.errors)
+    eng = AeonEngine(AeonConfig(**data['config']))
+    initial = AeonState(**data['state'])
+    sim = eng.simulate(initial, data['profile'], seed=data['seed'])
     p = sim['collapse_probability']
     return jsonify({'status': 'RELIABILITY_DONE', 'failure_probability': p, 'reliability': float(1.0 - p), 'damage_band': sim['damage_band'], 'crack_band': sim['crack_band']})
 
@@ -280,17 +380,21 @@ def simulate():
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
     payload = request.get_json(silent=True) or {}
     try:
-        data = SimulateRequest(**payload)
-    except ValidationError as e:
-        return _bad_validation(e.errors())
-    eng = AeonEngine(AeonConfig(**data.config.model_dump()))
-    initial = AeonState(**data.state.model_dump())
-    return jsonify({'status': 'SIMULATED', 'result': eng.simulate(initial, data.profile, seed=data.seed)})
+        data = _parse(payload, 'simulate')
+    except InvalidData as e:
+        return _bad_validation(e.errors)
+    eng = AeonEngine(AeonConfig(**data['config']))
+    initial = AeonState(**data['state'])
+    return jsonify({'status': 'SIMULATED', 'result': eng.simulate(initial, data['profile'], seed=data['seed'])})
 
 @app.errorhandler(500)
 def _500(e):
     return jsonify({'status': 'ERROR', 'message': 'internal error'}), 500
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+    # Local live endpoint. 127.0.0.1 is loopback: this device talking
+    # to itself. Set HOST=0.0.0.0 only to answer other devices on the
+    # same local network.
+    host = os.environ.get('HOST', '127.0.0.1')
+    port = int(os.environ.get('PORT', 8000))
+    app.run(host=host, port=port)

@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.2.0 — Local live endpoint
+- Deployment ground changed by owner choice: hosted/Render road
+  removed (render.yaml, Dockerfile, compose, gunicorn deleted);
+  Mythos-Zero deploys as a local live endpoint,
+  `python3 run_local.py` -> http://127.0.0.1:8000, printing a fresh
+  local key that lives only in the running process.
+- Pydantic replaced with plain-Python validation: same fields,
+  limits and 400 INVALID_DATA answers, no native-code dependency,
+  so the service runs in a-Shell on iPhone (Flask pure Python,
+  NumPy bundled) as well as on any computer.
+- API_TESTER.md: every endpoint with copy-ready tester requests and
+  gate checks (401 no key, 400 bad data).
+- Engines and endpoints unchanged; Aeon dimension unchanged.
+
 ## Unreleased — Phase C1
 - sn_C now per target from EN 1993-1-9 detail categories (owner-chosen
   2026-12-21): pipeline_A welded girth weld category 71
