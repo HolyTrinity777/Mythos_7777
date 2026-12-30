@@ -172,6 +172,14 @@ output should be read as cross-engine validation.
 ### `GET /health`
 Returns service status and version.
 
+### `GET /version`
+Returns service, version, and API version. `/v1/health` and
+`/v1/version` answer the same; `/v1` is canonical, unversioned
+routes preserved.
+
+### `GET /ping`
+Returns engine liveness.
+
 ### `GET /targets`
 Lists available built-in targets.
 
@@ -232,13 +240,13 @@ Each target contains:
 {
   "status": "SIMULATED",
   "result": {
-    "mean_damage": 0.4730,
-    "max_damage": 0.4749,
-    "mean_crack_m": 0.005195,
-    "max_crack_m": 0.005211,
+    "mean_damage": 0.47338,
+    "max_damage": 0.47546,
+    "mean_crack_m": 0.005198,
+    "max_crack_m": 0.005216,
     "collapse_probability": 0.0,
-    "damage_band": [0.4718, 0.4742],
-    "crack_band": [0.005185, 0.005205]
+    "damage_band": [0.47213, 0.47472],
+    "crack_band": [0.005188, 0.005210]
   }
 }
 ```

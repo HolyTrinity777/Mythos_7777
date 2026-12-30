@@ -10,7 +10,8 @@
 ## Code style
 - Keep routes thin.
 - Keep engine logic in dedicated modules.
-- Prefer typed request models.
+- Validation is plain Python by design (no native-code
+  dependencies), so the service runs in a-Shell on iPhone.
 - Avoid hardcoded scenario data.
 
 ## Pull request expectations

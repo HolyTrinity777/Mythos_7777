@@ -43,10 +43,10 @@ ACTION_STRESS_FACTOR = {
 }
 
 class ResonanceMonteCarlo:
-    def __init__(self, params: FatigueParams, horizon_s: int = 1800):
+    def __init__(self, params: FatigueParams, horizon_s: int = 1800, resonance_amp: float = 1.6):
         self.params = params
         self.gate_hz = 0.1
-        self.resonance_amp = 1.6
+        self.resonance_amp = resonance_amp
         self.period_s = 10.0
         self.blocks = int(horizon_s / self.period_s)
 
@@ -125,8 +125,7 @@ def evaluate_simulation(mode: str = 'STEALTH', target: str = 'pipeline_A', seed:
         damage_limit=spec.damage_limit,
         crack_limit_m=spec.crack_limit_m,
     )
-    sim = ResonanceMonteCarlo(params)
-    sim.resonance_amp = 1.6 if spec.target_type != 'bridge' else 1.35
+    sim = ResonanceMonteCarlo(params, resonance_amp=1.35 if spec.target_type == 'bridge' else 1.6)
     initial = FatigueState(crack_len_m=spec.baseline_crack_len_m, damage=spec.baseline_damage, last_cycle=spec.baseline_cycles)
     policy = _build_policy(mode, sim.blocks)
     history = []

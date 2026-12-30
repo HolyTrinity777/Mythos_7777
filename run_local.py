@@ -6,8 +6,8 @@ Usage:
 
 The key is local only: it lives in this process, is printed so it can
 be pasted into an API tester app as the X-Sovereign-Key header, and is
-never written to a file. The endpoint is http://127.0.0.1:8000
-(127.0.0.1 = loopback, this device talking to itself).
+never written to a file. The endpoint binds loopback by default —
+this device talking to itself — and prints its base URL at startup.
 Set HOST=0.0.0.0 in the environment only to answer other devices on
 the same local network.
 """

@@ -72,8 +72,8 @@ def paris_terminal(spec, force, blocks, seed=42):
     params = FatigueParams(C=mat['C'], m=mat['m'], Y=mat['Y'],
                            sn_C=2e6 * spec.sn_category ** 3, sn_m=mat['sn_m'],
                            damage_limit=spec.damage_limit, crack_limit_m=spec.crack_limit_m)
-    sim = ResonanceMonteCarlo(params, horizon_s=blocks * 10)
-    sim.resonance_amp = 1.35 if spec.target_type == 'bridge' else 1.6
+    sim = ResonanceMonteCarlo(params, horizon_s=blocks * 10,
+                              resonance_amp=1.35 if spec.target_type == 'bridge' else 1.6)
     init = FatigueState(spec.baseline_crack_len_m, spec.baseline_damage, spec.baseline_cycles)
     return sim.simulate_policy(init, _build_policy('STEALTH', blocks), trials=40,
                                force_amp=force, rng=_random.Random(seed),
