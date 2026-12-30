@@ -5,6 +5,61 @@ Mythos-Zero is a **target-driven structural simulation API** for modeling resona
 
 It is built as a Flask service with a Monte Carlo fatigue engine and a real target registry. Deployment ground is a **local live endpoint**: the service runs on the owner's own device and answers real HTTP requests there. The host is the owner's choice; a live endpoint is a live endpoint.
 
+## What it is for, who it is for, how to use it
+
+**What it is for.** Bridges, pipelines, and machines carry load
+again and again, every day, for years. Each cycle grows cracks a
+fraction and builds fatigue damage, until one day the structure
+crosses a limit and fails. Mythos-Zero predicts that slow death
+before it becomes sudden: how much life is left, and how much extra
+load the structure can still take.
+
+**What things.** Anything that carries repeated load: a bridge span
+under daily traffic, a pipeline under pressure day and night, a
+machine rotor spinning for years — and by the same physics cranes,
+ship hulls, wind turbine towers, railway parts, and factory
+machines. The built-in targets name the home ground: `pipeline_A`,
+`bridge_B`, `machine_C`. It is not a weapon and does not aim or
+launch anything; its purpose is protection — keeping structures
+alive and people safe.
+
+**Who it is for.** The people responsible for those structures not
+breaking: government departments that own bridges and roads; oil,
+gas, and water companies that own pipelines; factories and power
+plants that own machines; inspection engineers who must decide
+*repair now, watch it, or retire it*; and owners and insurers
+deciding where maintenance money goes first.
+
+**How to use it.** Feed in what is known about the structure and
+read the answer as a decision:
+
+1. `GET /targets` — the named assets and their fatigue basis.
+2. `POST /simulate` — current state (crack length, damage, cycles)
+   plus the coming load profile gives damage and crack bands and
+   collapse probability.
+3. `POST /reliability` — the same ground as failure probability and
+   reliability.
+4. `POST /pulse` and `POST /void/dissolution` — force-escalation
+   scans: the safety margin, where collapse probability starts
+   rising as load grows.
+5. `POST /calibrate` — real observations from sensors or inspection
+   fit the model to *that* structure, not structures in general.
+6. `POST /validate` — score predictions against measured reality.
+7. `POST /sensitivity` — rank which parameter matters most, so
+   inspection goes where the risk lives.
+
+**How to measure.** Remaining life is reported as a distribution —
+pessimistic band, median, optimistic band — never one fake-exact
+number. Read the pessimistic band for safety decisions, the median
+for planning, and the spread between them as the uncertainty.
+Collapse probability near zero with a wide band means "safe today,
+measure again soon"; a rising probability under the force scan is
+the safety margin being consumed. Calibration residuals show how
+well the model fits the real structure; validation score shows how
+well it predicted. A simulation instrument guides decisions — final
+safety calls belong to licensed engineers and codes such as
+EN 1993-1-9, which the target registry already speaks.
+
 ## Quickstart
 
 ```bash
