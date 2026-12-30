@@ -11,6 +11,10 @@
   differs from the NumPy stream, so seeded numbers shift slightly.
 - NumPy removed from requirements and pyproject: Flask is the only
   dependency. The local endpoint now lives on the phone whole.
+- Phone witness complete 2026-12-30: owner cloned main fresh on
+  his phone, started the service there, and called every endpoint
+  from an API tester app — 14 of 14 successful, no failures.
+  Recorded in PHONE_WITNESS.md (endpoint names and results only).
 
 ## 4.2.0 — Local live endpoint
 - Deployment ground changed by owner choice: hosted/Render road

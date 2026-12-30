@@ -84,7 +84,9 @@ how trustworthy the model is and what matters, not what a named asset
 does.
 
 Evidence: both engines were live measured previously on a hosted
-endpoint; deployment ground is now the local live endpoint above —
+endpoint; deployment ground is now the local live endpoint above,
+owner-witnessed on the phone with all 14 endpoints successful
+([`PHONE_WITNESS.md`](PHONE_WITNESS.md), 2026-12-30) —
 same code, same endpoints, host chosen by the owner. Verification is
 the live endpoint answering, plus runnable MIT open-source code, its
 tests and CI.
