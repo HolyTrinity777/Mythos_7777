@@ -69,13 +69,14 @@ pip install -r requirements.txt
 python3 run_local.py
 ```
 
-That starts the local live endpoint at `http://127.0.0.1:8000`
-(127.0.0.1 is loopback — the device talking to itself) and prints a
-fresh local key. Use it as the `X-Sovereign-Key` header:
+That starts the local live endpoint on the device itself (loopback —
+the device talking to itself), prints its base URL, and prints a
+fresh local key. Use the printed base URL below and the key as the
+`X-Sovereign-Key` header:
 
 ```bash
-curl http://127.0.0.1:8000/health
-curl -X POST http://127.0.0.1:8000/simulate \
+curl <printed base URL>/health
+curl -X POST <printed base URL>/simulate \
   -H 'Content-Type: application/json' -H 'X-Sovereign-Key: <printed key>' \
   -d '{"state":{"crack_len_m":0.005,"damage":0.45,"cycles":1200},"profile":[1.3,1.35,1.4],"seed":7}'
 ```
@@ -85,7 +86,7 @@ Every endpoint, with copy-ready API-tester requests, is in
 `pip install flask` is the only install — the engines are pure
 standard library, no NumPy anywhere;
 then `python3 run_local.py` and test each endpoint from an API tester
-app against `http://127.0.0.1:8000`.
+app against the printed base URL.
 
 The local key lives only in the running process and is never written
 to a file. With no key configured at all (`python3 app.py` and no
@@ -334,8 +335,8 @@ endpoint — the measurement is the endpoint answering real requests,
 labelled by its ground: **live measured on local endpoint**.
 
 Start: `python3 run_local.py` (prints base URL and a fresh local key;
-`python3 run_local.py <key>` to choose the key). Default bind
-`127.0.0.1:8000` — loopback, this device only. Set `HOST=0.0.0.0`
+`python3 run_local.py <key>` to choose the key). Default bind is
+loopback — this device only. Set `HOST=0.0.0.0`
 only to answer other devices on the same local network; `PORT`
 changes the port.
 
