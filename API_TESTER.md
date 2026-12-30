@@ -14,7 +14,7 @@ local address instead, with `HOST=0.0.0.0` set where it runs.)
 
 | Method | URL | Expected |
 |---|---|---|
-| GET | `/health` | 200 `{"status":"ok","service":"Mythos-Zero","version":"4.2.0","mode":"unified"}` |
+| GET | `/health` | 200 `{"status":"ok","service":"Mythos-Zero","version":"4.2.1","mode":"unified"}` |
 | GET | `/version` | 200, service + version + api v1 |
 | GET | `/v1/health` | 200 (same body as /version) |
 | GET | `/v1/version` | 200 |

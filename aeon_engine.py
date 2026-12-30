@@ -1,7 +1,34 @@
 from dataclasses import dataclass
 from typing import List, Dict, Any, Optional
-import numpy as np
+import math
+import random
 import statistics as stats
+
+
+def _quantile(values, q):
+    """Linear-interpolation quantile, same definition numpy used."""
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return float(ordered[0])
+    pos = q * (len(ordered) - 1)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    if lo == hi:
+        return float(ordered[int(pos)])
+    return float(ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo))
+
+
+def _least_squares(xs, ys):
+    """Closed-form fit y = a*x + b (what numpy lstsq computed here)."""
+    mean_x = stats.mean(xs)
+    mean_y = stats.mean(ys)
+    denom = sum((x - mean_x) ** 2 for x in xs)
+    a = 0.0 if denom == 0 else sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / denom
+    return a, mean_y - a * mean_x
+
+
+def _rmse(xs, ys, a, b):
+    return math.sqrt(stats.mean([(y - (a * x + b)) ** 2 for x, y in zip(xs, ys)]))
 
 @dataclass
 class AeonConfig:
@@ -37,14 +64,14 @@ class AeonEngine:
 
     def simulate(self, initial: AeonState, profile: List[float], trials: int = None, seed: int = None) -> Dict[str, Any]:
         trials = trials or self.config.n_trials
-        rng = np.random.default_rng(seed)
+        rng = random.Random(seed)
         damages = []
         cracks = []
         exceed = 0
         for _ in range(trials):
             state = AeonState(initial.crack_len_m, initial.damage, initial.cycles)
             for load in profile:
-                seed_factor = float(rng.normal(1.0, 0.08))
+                seed_factor = rng.gauss(1.0, 0.08)
                 state = self._step(state, load * self.config.baseline_load, seed_factor)
                 if state.damage >= self.config.damage_limit or state.crack_len_m >= self.config.crack_limit_m:
                     break
@@ -58,8 +85,8 @@ class AeonEngine:
             'mean_crack_m': float(stats.mean(cracks)),
             'max_crack_m': float(max(cracks)),
             'collapse_probability': float(exceed / trials),
-            'damage_band': [float(np.quantile(damages, 0.10)), float(np.quantile(damages, 0.90))],
-            'crack_band': [float(np.quantile(cracks, 0.10)), float(np.quantile(cracks, 0.90))],
+            'damage_band': [_quantile(damages, 0.10), _quantile(damages, 0.90)],
+            'crack_band': [_quantile(cracks, 0.10), _quantile(cracks, 0.90)],
         }
 
     def calibrate(self, observations: List[Dict[str, float]]) -> Dict[str, Any]:
@@ -70,26 +97,25 @@ class AeonEngine:
         fitted values at mean load, clamped to prior ranges. Residuals:
         RMSE for damage and crack are reported. Observations only;
         this does not calibrate against the Paris engine (not built).
+        Pure standard library: numpy.random is broken in a-Shell's
+        iOS numpy build, and the local endpoint must live on the phone.
         """
         if not observations:
             return {'status': 'NO_DATA', 'message': 'No observations provided'}
-        loads = np.array([float(o['load']) for o in observations if 'load' in o], dtype=float)
-        damages = np.array([float(o['damage']) for o in observations if 'damage' in o], dtype=float)
-        cracks = np.array([float(o['crack_len_m']) for o in observations if 'crack_len_m' in o], dtype=float)
+        loads = [float(o['load']) for o in observations if 'load' in o]
+        damages = [float(o['damage']) for o in observations if 'damage' in o]
+        cracks = [float(o['crack_len_m']) for o in observations if 'crack_len_m' in o]
         if len(loads) < 2 or len(damages) != len(loads):
             return {'status': 'INVALID_DATA', 'message': 'Need >=2 observations with load and damage'}
-        A = np.vstack([loads, np.ones_like(loads)]).T
-        (a, b), *_ = np.linalg.lstsq(A, damages, rcond=None)
-        a = max(0.0, float(a))
-        b = float(b)
-        rmse_damage = float(np.sqrt(np.mean((damages - (a * loads + b)) ** 2)))
+        a, b = _least_squares(loads, damages)
+        a = max(0.0, a)
+        rmse_damage = _rmse(loads, damages, a, b)
         c = d = rmse_crack = None
         if len(cracks) == len(loads):
-            (c, d), *_ = np.linalg.lstsq(A, cracks, rcond=None)
-            c = max(0.0, float(c))
-            d = float(d)
-            rmse_crack = float(np.sqrt(np.mean((cracks - (c * loads + d)) ** 2)))
-        avg_load = float(np.mean(loads))
+            c, d = _least_squares(loads, cracks)
+            c = max(0.0, c)
+            rmse_crack = _rmse(loads, cracks, c, d)
+        avg_load = stats.mean(loads)
         self.config.baseline_load = avg_load
         self.config.damage_limit = float(min(0.98, max(0.55, a * avg_load + b + 0.15)))
         if c is not None:
@@ -109,12 +135,12 @@ class AeonEngine:
         if not predictions or not references:
             return {'status': 'NO_DATA', 'message': 'Need predictions and references'}
         n = min(len(predictions), len(references))
-        pd = np.array([float(predictions[i].get('damage', 0.0)) for i in range(n)], dtype=float)
-        rd = np.array([float(references[i].get('damage', 0.0)) for i in range(n)], dtype=float)
-        pc = np.array([float(predictions[i].get('crack_len_m', 0.0)) for i in range(n)], dtype=float)
-        rc = np.array([float(references[i].get('crack_len_m', 0.0)) for i in range(n)], dtype=float)
-        mae_damage = float(np.mean(np.abs(pd - rd)))
-        mae_crack = float(np.mean(np.abs(pc - rc)))
+        mae_damage = stats.mean(
+            [abs(float(predictions[i].get('damage', 0.0)) - float(references[i].get('damage', 0.0))) for i in range(n)]
+        )
+        mae_crack = stats.mean(
+            [abs(float(predictions[i].get('crack_len_m', 0.0)) - float(references[i].get('crack_len_m', 0.0))) for i in range(n)]
+        )
         return {
             'status': 'VALIDATED',
             'n': n,

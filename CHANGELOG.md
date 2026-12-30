@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.2.1 — Aeon pure standard library (phone witness fix)
+- Owner phone witness 2026-12-30: POST /simulate returned 500 in
+  a-Shell because its bundled iOS NumPy breaks importing
+  numpy.random (ValueError: Invalid integer data type 'b').
+- aeon_engine.py rewritten pure standard library: random.Random
+  gauss for the Monte Carlo seed factor, closed-form least squares
+  for calibrate, linear-interpolation quantile for the bands.
+  Aeon maths and dimension unchanged; the seeded random stream
+  differs from the NumPy stream, so seeded numbers shift slightly.
+- NumPy removed from requirements and pyproject: Flask is the only
+  dependency. The local endpoint now lives on the phone whole.
+
 ## 4.2.0 — Local live endpoint
 - Deployment ground changed by owner choice: hosted/Render road
   removed (render.yaml, Dockerfile, compose, gunicorn deleted);

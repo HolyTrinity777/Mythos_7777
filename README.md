@@ -26,8 +26,9 @@ curl -X POST http://127.0.0.1:8000/simulate \
 ```
 
 Every endpoint, with copy-ready API-tester requests, is in
-[`API_TESTER.md`](API_TESTER.md). On iPhone (a-Shell): NumPy is already
-bundled in the full a-Shell, so `pip install flask` is the only install;
+[`API_TESTER.md`](API_TESTER.md). On iPhone (a-Shell):
+`pip install flask` is the only install — the engines are pure
+standard library, no NumPy anywhere;
 then `python3 run_local.py` and test each endpoint from an API tester
 app against `http://127.0.0.1:8000`.
 

@@ -26,7 +26,7 @@ def _security():
 @app.route('/v1/version', methods=['GET'])
 @app.route('/v1/health', methods=['GET'])
 def version():
-    return jsonify({'service': 'Mythos-Zero', 'version': '4.2.0', 'api': 'v1',
+    return jsonify({'service': 'Mythos-Zero', 'version': '4.2.1', 'api': 'v1',
                     'deprecation': 'unversioned routes preserved; /v1 is canonical; '
                     'breaking changes only in a new major API version with 90-day notice'})
 
@@ -196,7 +196,7 @@ def _bad_validation(err):
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify({'status': 'ok', 'service': 'Mythos-Zero', 'version': '4.2.0', 'mode': 'unified'})
+    return jsonify({'status': 'ok', 'service': 'Mythos-Zero', 'version': '4.2.1', 'mode': 'unified'})
 
 @app.route('/void/autonomy', methods=['GET'])
 def autonomy():
