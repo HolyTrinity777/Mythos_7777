@@ -24,13 +24,13 @@
   local key that lives only in the running process.
 - Pydantic replaced with plain-Python validation: same fields,
   limits and 400 INVALID_DATA answers, no native-code dependency,
-  so the service runs in a-Shell on iPhone (Flask pure Python,
-  NumPy bundled) as well as on any computer.
+  so the service runs in a-Shell on iPhone (Flask pure Python)
+  as well as on any computer. (NumPy followed in 4.2.1.)
 - API_TESTER.md: every endpoint with copy-ready tester requests and
   gate checks (401 no key, 400 bad data).
 - Engines and endpoints unchanged; Aeon dimension unchanged.
 
-## Unreleased — Phase C1
+## Phase C1 — merged 2026-12-21
 - sn_C now per target from EN 1993-1-9 detail categories (owner-chosen
   2026-12-21): pipeline_A welded girth weld category 71
   (sn_C 5e10 -> 7.15822e11, Miner damage rate /14.3); bridge_B rebar
@@ -44,7 +44,7 @@
   consistency only, residuals per target, never pooled, not physical
   validation. No API change.
 
-## Unreleased — Phase C2 complete
+## Phase C2 complete — merged 2026-12-21
 - Remaining-life distribution per target (tools/remaining_life.py):
   median + 10/90 percentiles, Monte Carlo + sn_C sensitivity, no single
   number alone. Seed 42 median cycles: pipeline_A 8.488e6, bridge_B
@@ -55,7 +55,7 @@
 - Aeon dimension unchanged; engines complementary, not interchangeable;
   bridge mismatch expected, surrogate claim rejected.
 
-## Unreleased — Phase C3 production
+## Phase C3 production — merged 2026-12-21
 - Dockerfile + compose: non-root, healthcheck, pinned deps,
   .dockerignore, env config only, no secrets in image/repo.
 - Auth scopes read/simulate/admin, keys hashed at rest
