@@ -3,7 +3,7 @@
 
 Mythos-Zero is a **target-driven structural simulation API** for modeling resonance, fatigue, damage accumulation, calibration, and validation over named asset targets such as `pipeline_A`, `bridge_B`, and `machine_C`.
 
-It is built as a Flask service with a Monte Carlo fatigue engine and a real target registry. The system is designed to run on lightweight cloud infrastructure such as Render while still exposing a clear, data-driven simulation workflow.
+It is built as a Flask service with a Monte Carlo fatigue engine and a real target registry. Deployment ground is a **local live endpoint**: the service runs on the owner's own device and answers real HTTP requests there. The host is the owner's choice; a live endpoint is a live endpoint.
 
 ## Quickstart
 
@@ -11,15 +11,30 @@ It is built as a Flask service with a Monte Carlo fatigue engine and a real targ
 git clone https://github.com/HolyTrinity777/Mythos_7777
 cd Mythos_7777
 pip install -r requirements.txt
-ACCESS_KEY=change-me python3 app.py
-curl localhost:5000/health
-curl -X POST localhost:5000/simulate \
-  -H 'Content-Type: application/json' -H 'X-Sovereign-Key: change-me' \
+python3 run_local.py
+```
+
+That starts the local live endpoint at `http://127.0.0.1:8000`
+(127.0.0.1 is loopback — the device talking to itself) and prints a
+fresh local key. Use it as the `X-Sovereign-Key` header:
+
+```bash
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/simulate \
+  -H 'Content-Type: application/json' -H 'X-Sovereign-Key: <printed key>' \
   -d '{"state":{"crack_len_m":0.005,"damage":0.45,"cycles":1200},"profile":[1.3,1.35,1.4],"seed":7}'
 ```
 
-`ACCESS_KEY` is required: with no `ACCESS_KEY` set, every authenticated
-route fails closed (403). There is no default key.
+Every endpoint, with copy-ready API-tester requests, is in
+[`API_TESTER.md`](API_TESTER.md). On iPhone (a-Shell): NumPy is already
+bundled in the full a-Shell, so `pip install flask` is the only install;
+then `python3 run_local.py` and test each endpoint from an API tester
+app against `http://127.0.0.1:8000`.
+
+The local key lives only in the running process and is never written
+to a file. With no key configured at all (`python3 app.py` and no
+`ACCESS_KEY`), every authenticated route fails closed. There is no
+default key in the code.
 Run tests with `pip install pytest==9.2.0 && PYTHONPATH=. pytest -q`.
 
 ## What this project is
@@ -67,9 +82,11 @@ against references, sensitivity and reliability estimation. It answers
 how trustworthy the model is and what matters, not what a named asset
 does.
 
-Evidence: both engines were live measured previously; the live
-deployment is currently suspended / not redeployed. Verification now
-is runnable MIT open-source code, its tests and CI.
+Evidence: both engines were live measured previously on a hosted
+endpoint; deployment ground is now the local live endpoint above —
+same code, same endpoints, host chosen by the owner. Verification is
+the live endpoint answering, plus runnable MIT open-source code, its
+tests and CI.
 
 Bridge, built as an offline diagnostic only (`tools/bridge_harness.py`):
 Aeon load scale fitted against Paris terminal damage per target,
@@ -241,13 +258,11 @@ Example payload:
 
 ## Deployment and security
 
-See "Deploy (redeploy-ready, currently suspended)" below: Docker /
-docker compose, Render blueprint (`render.yaml`), hashed scoped API
-keys (`MYTHOS_API_KEYS`, scopes read / simulate / admin; legacy
-`ACCESS_KEY` = admin), per-key and per-IP rate limiting
-(429 + Retry-After), `/v1` versioning with unversioned routes
-preserved, fail-closed in production without keys. Originally live
-measured; currently suspended / not redeployed.
+Deployment is the local live endpoint (see "Local live endpoint"
+below): hashed scoped API keys (`MYTHOS_API_KEYS`, scopes read /
+simulate / admin; legacy `ACCESS_KEY` = admin), per-key and per-IP
+rate limiting (429 + Retry-After), `/v1` versioning with unversioned
+routes preserved, fail-closed without keys.
 
 ## What this project is not
 
@@ -262,17 +277,24 @@ MIT.
 YOIHENBA SOUGAIJAM
 date 15 may 2026
 
-## Deploy (redeploy-ready, currently suspended)
+## Local live endpoint
 
-Originally live measured; live deployment currently suspended / not
-redeployed. Wording changes only after an actual redeploy is verified.
+Originally live measured on a hosted endpoint; the owner chose local
+ground instead of a hosting account. A live endpoint is a live
+endpoint — the measurement is the endpoint answering real requests,
+labelled by its ground: **live measured on local endpoint**.
 
-Docker: `docker build -t mythos . && docker run -p 8000:8000 -e ACCESS_KEY=... mythos`
-or `docker compose up`. Render: blueprint `render.yaml`, Docker runtime,
-health check `/health`, start via Dockerfile CMD (gunicorn).
+Start: `python3 run_local.py` (prints base URL and a fresh local key;
+`python3 run_local.py <key>` to choose the key). Default bind
+`127.0.0.1:8000` — loopback, this device only. Set `HOST=0.0.0.0`
+only to answer other devices on the same local network; `PORT`
+changes the port.
+
 Env vars (names only): `ACCESS_KEY`, `MYTHOS_API_KEYS`
 (`sha256hex:scope,...`, scopes read/simulate/admin), `MYTHOS_ENV`,
-`MYTHOS_RATE_LIMIT_PER_MIN`, `MYTHOS_SIMULATE_RATE_LIMIT_PER_MIN`, `PORT`.
-No secrets in image or repo. Startup check: prod mode fails closed
-without keys; verify `/health`, `/version`, seeded `/simulate`.
-Key rotation: add new hash, deploy, remove old. Revoke: remove hash, restart.
+`MYTHOS_RATE_LIMIT_PER_MIN`, `MYTHOS_SIMULATE_RATE_LIMIT_PER_MIN`,
+`HOST`, `PORT`. No secrets in repo. Startup check: verify `/health`,
+`/version`, seeded `/simulate`, and 401 with no key — full sheet in
+[`API_TESTER.md`](API_TESTER.md).
+Key rotation: add new hash, restart, remove old. Revoke: remove hash,
+restart.
