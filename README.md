@@ -326,15 +326,6 @@ routes preserved, fail-closed without keys.
 
 This is not a general intelligence system or autonomous agent by itself. It is a structured simulation backend with a brand and naming layer built around the Mythos-Zero concept.
 
-## License
-
-MIT.
-
-## Author
-
-YOIHENBA SOUGAIJAM
-date 15 may 2026
-
 ## Local live endpoint
 
 Originally live measured on a hosted endpoint; the owner chose local
@@ -356,3 +347,13 @@ Env vars (names only): `ACCESS_KEY`, `MYTHOS_API_KEYS`
 [`API_TESTER.md`](API_TESTER.md).
 Key rotation: add new hash, restart, remove old. Revoke: remove hash,
 restart.
+
+## License
+
+MIT.
+
+## Author and Architect
+
+**YOIHENBA SOUGAIJAM**
+
+Date: 15 May 2026
